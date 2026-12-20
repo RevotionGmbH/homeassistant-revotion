@@ -1,6 +1,6 @@
 # Revotion Home Assistant Integration
 
-[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz)
+[![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 [![HA Version](https://img.shields.io/badge/HA-2025.2%2B-blue.svg)](https://www.home-assistant.io)
 
 A custom Home Assistant integration for [Revotion](https://revotion.de) digital control systems for campers and boats. Connects Brain and Node devices natively into Home Assistant with real-time MQTT data and full entity control.
@@ -29,34 +29,41 @@ A custom Home Assistant integration for [Revotion](https://revotion.de) digital 
 - **Commands over WiFi only:** While the Brain is connected via cellular, values keep updating, but commands are blocked to protect the SIM data volume.
 - **Bluetooth-only functions:** Home Assistant only sees what the Brain sends to the Revotion cloud. Functions the Revotion app reads directly from the Brain over Bluetooth are not available, in particular **leveling** (vehicle inclination). The `Level` sensor in Home Assistant is a tank level, not leveling.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### HACS (Recommended)
+### Home Assistant 2026.11 or newer: Marketplace
+
+The Marketplace is built into Home Assistant, nothing else has to be installed.
+
+[![Open your Home Assistant instance and open this repository in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=RevotionGmbH&repository=homeassistant-revotion&category=integration)
+
+1. In Home Assistant, go to **Settings > Marketplace** and search for **Revotion**
+2. Select **Install**; Home Assistant continues with the setup, without a restart
+
+If you installed Revotion through HACS before, there is nothing to do: Home Assistant takes it over into the Marketplace.
+
+### Older Home Assistant versions: HACS
 
 [![Open your Home Assistant instance and open this repository inside HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=RevotionGmbH&repository=homeassistant-revotion&category=integration)
 
-Or manually:
-
-1. Open HACS in Home Assistant
-2. Click the three dots menu (top right) > **Custom repositories**
-3. Add `https://github.com/RevotionGmbH/homeassistant-revotion`, select category **Integration**, and click **Add**
-4. Search for "Revotion" in HACS and click **Download**
-5. Restart Home Assistant
+1. Open [HACS](https://hacs.xyz) in Home Assistant, search for **Revotion** and click **Download**
+2. Restart Home Assistant
 
 ### Manual
 
 1. Copy the `custom_components/revotion/` folder into your HA `config/custom_components/` directory
 2. Restart Home Assistant
 
+<!-- ha-marketplace:exclude-end -->
 ## Configuration
 
 1. In the Revotion App, open the **System** section and tap **REMOTE**
-2. Under **Share remote access** your QR code is displayed -- tap it to enlarge it
-3. Scan the QR code with a QR scanner app that shows its content as text, and copy the text
-   - *This workaround is only needed until the next app update, which adds a button to copy the configuration directly.*
+2. Under **Share remote access** tap your QR code to enlarge it
+3. Tap **Copy**
 4. In Home Assistant, go to **Settings > Devices & Services > Add Integration**
 5. Search for **Revotion** and select it
-6. Paste the copied JSON into the text field
+6. Paste the copied text into the text field
 7. Confirm the detected Brain name and MAC address
 
 The integration automatically validates your token and sets up all discovered devices.
@@ -114,7 +121,7 @@ When you unpair a Node, its entities are marked as **unavailable** (not deleted)
 Revotion tokens are valid for 180 days. When your token is about to expire (< 14 days remaining), Home Assistant shows a persistent notification. Once the token has expired, Home Assistant automatically asks for re-authentication:
 
 1. Open the Revotion App > **System** > **REMOTE** > **Share remote access**
-2. Copy the configuration JSON (see [Configuration](#configuration) for the QR code workaround)
+2. Tap the QR code, then **Copy**
 3. Paste it into the re-authentication dialog in Home Assistant
 
 Your devices, entities, and automations are preserved.
