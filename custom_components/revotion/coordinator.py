@@ -128,17 +128,23 @@ class RevotionCoordinator(DataUpdateCoordinator[Brain]):
         """Return the latest CMD_ACK for a (node, capability), or ``None``."""
         return self._command_acks.get((normalize_mac(node_mac), cap_index))
 
-    def note_command_fragment(self, node_mac: str, cap_index: int, dev_data: dict[str, Any]) -> None:
+    def note_command_fragment(
+        self, node_mac: str, cap_index: int, dev_data: dict[str, Any], *, replace: bool = False
+    ) -> None:
         """Remember just-commanded dev_data fields until their echo confirms.
 
         Fragments accumulate (deep-merged, newest wins) so several pending
         commands from different entities of one device stack up. Only called
         for devices with a full-block builder; command-code payloads
         (Thitronik) never mirror state and must not be replayed.
+
+        ``replace`` drops the earlier fragments instead of merging: a delta
+        payload already carries everything that is still pending, minus what the
+        new command made obsolete.
         """
         key = (normalize_mac(node_mac), cap_index)
         existing = self._command_overlays.get(key)
-        merged = deep_merge_dev_data(existing[0], dev_data) if existing else dict(dev_data)
+        merged = deep_merge_dev_data(existing[0], dev_data) if existing and not replace else dict(dev_data)
         self._command_overlays[key] = (merged, time.monotonic())
 
     def get_command_overlay(self, node_mac: str, cap_index: int) -> dict[str, Any] | None:
@@ -260,6 +266,12 @@ class RevotionCoordinator(DataUpdateCoordinator[Brain]):
         except RevotionAuthError as err:
             raise ConfigEntryAuthFailed from err
         except RevotionConnectionError as err:
+            self._rest_poll_errors += 1
+            self.record_error("rest_error", str(err))
+            raise UpdateFailed(f"Failed to update Brain {self._brain_mac} data: {err}") from err
+        except RevotionApiError as err:
+            # 403 (access refused) / 404 (Brain unknown): a regular failed
+            # poll, not an unexpected exception with a traceback in the log.
             self._rest_poll_errors += 1
             self.record_error("rest_error", str(err))
             raise UpdateFailed(f"Failed to update Brain {self._brain_mac} data: {err}") from err

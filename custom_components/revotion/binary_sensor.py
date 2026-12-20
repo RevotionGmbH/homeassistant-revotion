@@ -13,14 +13,15 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .connect import (
-    config_gate_ok,
     control_lock_reason,
+    data_gate_ok,
     get_descriptor,
     has_descriptor,
     int01_to_bool,
     read_dev_data_path,
     reconcile_gated_entities,
     resolve_connect_device,
+    spec_presence,
 )
 from .connect.descriptors import ArrayBinarySensorSpec, BinarySensorSpec, ControlLockSpec
 from .connect.entity import resolve_binary_sensor_device_class, resolve_entity_category
@@ -211,11 +212,13 @@ async def async_setup_entry(
 
                 for spec in descriptor.binary_sensors:
                     key = (node_mac, capability.capability_index, spec.key)
-                    if spec.config_gate is not None:
+                    if spec.config_gate is not None or spec.seen_path is not None:
                         # Config-gated spec (MPPT load_on needs load_av): the
                         # reconcile adds/removes it as the config resolves.
-                        present = config_gate_ok(capability, spec.config_gate)
                         unique_id = f"revotion_{brain_norm}_{node_mac}_{capability.capability_index}_{spec.key}"
+                        present = spec_presence(hass, "binary_sensor", unique_id, capability, spec)
+                        if present is None:
+                            continue
                         array_candidates.append((key, present, unique_id, _make_binary_sensor(node, capability, spec)))
                         continue
                     if key in connect_entities:
@@ -461,7 +464,10 @@ class RevotionConnectBinarySensor(RevotionCapabilityMixin, CoordinatorEntity[Rev
         self._attr_unique_id = f"revotion_{brain_mac_normalized}_{self._node_mac}_{cap_index}_{spec.key}"
         self._attr_device_info = {"identifiers": {(DOMAIN, self._node_mac)}}
         # has_entity_name=True: device carries the name, entity is just the field.
-        self._attr_name = spec.name
+        if spec.translation_key is not None:
+            self._attr_translation_key = spec.translation_key
+        else:
+            self._attr_name = spec.name
         self._attr_device_class = resolve_binary_sensor_device_class(spec.device_class)
         self._attr_entity_category = resolve_entity_category(spec.entity_category)
 
@@ -474,7 +480,7 @@ class RevotionConnectBinarySensor(RevotionCapabilityMixin, CoordinatorEntity[Rev
     def is_on(self) -> bool | None:
         """Return the decoded 0/1 flag at this spec's dev_data path."""
         cap = self._find_capability()
-        if cap is None:
+        if cap is None or not data_gate_ok(cap, self._spec.valid_if):
             return None
         return int01_to_bool(read_dev_data_path(cap, self._spec.path))
 

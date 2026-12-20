@@ -46,7 +46,35 @@ from typing import Any
 # ``relay_av == "1" and relay_mode == "2"``; MPPT load: ``load_av == "1"``).
 # Config values arrive as strings from /brain/sync -- gates must compare
 # accordingly. ``None`` means no gate (always create).
-type ConfigGate = Callable[[Mapping[str, Any]], bool]
+# A gate may return ``None`` for "the config does not say (yet)": the entity is
+# then neither created nor removed (Thetford freezer variant not identified).
+type ConfigGate = Callable[[Mapping[str, Any]], bool | None]
+
+# Reads the whole ``dev_data`` object and tells whether a spec's value is a real
+# reading right now (Votronic: a channel that does not answer reports zeros,
+# Thetford: ``curr_temp`` 20.0 is a placeholder while the room sensor is silent).
+# False -> the entity shows "unknown" instead of a number nobody measured.
+type DataGate = Callable[[Mapping[str, Any]], bool]
+
+# Computes a raw value from the whole ``dev_data`` object, for settings the
+# telemetry spreads over several fields (Thetford N4000 energy setting =
+# ``auto_mode`` + ``power_source``).
+type DataValue = Callable[[Mapping[str, Any]], Any]
+
+# Builds the payload of a *delta* command: (commanded fragment, still pending
+# fields of earlier commands, last received dev_data, device config) -> the
+# complete ``dev_data`` to publish. For devices whose Brain decoder starts from
+# the unit's latest report and applies only the keys it gets (Thetford,
+# Votronic). A full block would turn stale Home Assistant state into commands
+# there. Pending fields are included because the Brain drops an undelivered
+# command when a newer one arrives.
+type CommandDeltaBuilder = Callable[
+    [Mapping[str, Any], Mapping[str, Any], Mapping[str, Any], Mapping[str, Any]], dict[str, Any]
+]
+
+# Refuses a command the device would silently drop: (payload, last received
+# dev_data) -> ``exceptions`` translation key, or ``None`` when it may go out.
+type CommandGuard = Callable[[Mapping[str, Any], Mapping[str, Any]], str | None]
 
 # A full-control-block builder: receives the device's *effective* ``dev_data``
 # (last received values, overlaid with any still-pending commanded fields and
@@ -106,6 +134,14 @@ class SensorSpec:
             creation. An already registered (enabled) entity stays enabled --
             used for low-value fields a device took over from the generic
             mirror (Autoterm ``timer.*``), so existing installs keep them.
+        valid_if: Optional :data:`DataGate`; the value reads "unknown" while it
+            returns False.
+        seen_path: Optional ``dev_data`` flag that must have been truthy once
+            before the entity is created. Unlike ``available_path`` it never
+            removes the entity again: a Votronic channel only answers while it
+            charges, so its ``is_con`` says "silent", not "not fitted".
+        translation_key: Optional key in ``entity.sensor`` of strings.json; the
+            entity name then comes from there and ``name`` is documentation.
     """
 
     path: str
@@ -118,6 +154,9 @@ class SensorSpec:
     available_path: str | None = None
     config_gate: ConfigGate | None = None
     enabled_default: bool = True
+    valid_if: DataGate | None = None
+    seen_path: str | None = None
+    translation_key: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -162,6 +201,7 @@ class EnumSensorSpec:
         sensor_type_labels: Label per type index (the app's dropdown order).
         unknown_option: Option reported for unmapped codes.
         entity_category: Optional HA ``EntityCategory`` value.
+        valid_if / seen_path: See :class:`SensorSpec`.
     """
 
     path: str
@@ -175,6 +215,8 @@ class EnumSensorSpec:
     sensor_type_labels: tuple[str, ...] = ()
     unknown_option: str = "unknown"
     entity_category: str | None = None
+    valid_if: DataGate | None = None
+    seen_path: str | None = None
 
     def options(self) -> tuple[str, ...]:
         """Return every option this sensor can report (for ``_attr_options``).
@@ -219,6 +261,7 @@ class BinarySensorSpec:
         config_gate: Optional config-based creation gate (see :data:`ConfigGate`;
             MPPT ``load_on`` only exists on chargers with a load output,
             ``load_av == "1"`` in the app config).
+        valid_if / seen_path / translation_key: See :class:`SensorSpec`.
     """
 
     path: str
@@ -227,6 +270,9 @@ class BinarySensorSpec:
     device_class: str | None = None
     entity_category: str | None = None
     config_gate: ConfigGate | None = None
+    valid_if: DataGate | None = None
+    seen_path: str | None = None
+    translation_key: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -544,6 +590,11 @@ class SwitchSpec:
             always available.
         extra_command_fields: Static extra ``dev_data`` keys sent with the
             command. May be empty.
+        value_fn: Optional :data:`DataValue` computing the 0/1 state instead of
+            reading ``path`` (Votronic: one switch over two wire flags).
+        valid_if: Optional :data:`DataGate`; the switch is unavailable while it
+            returns False (the app hides it then).
+        seen_path / translation_key: See :class:`SensorSpec`.
     """
 
     key: str
@@ -555,6 +606,10 @@ class SwitchSpec:
     available_path: str | None = None
     # Optional config-based creation gate (BMV relay: relay_av + relay_mode).
     config_gate: ConfigGate | None = None
+    value_fn: DataValue | None = None
+    valid_if: DataGate | None = None
+    seen_path: str | None = None
+    translation_key: str | None = None
     # Optional dev_stat path locking control on 6/7; see ClimateSpec.lock_path.
     lock_path: str | None = None
     extra_command_fields: dict[str, int] = field(default_factory=dict)
@@ -640,6 +695,10 @@ class NumberSpec:
             falsy; ``None`` means always present.
         extra_command_fields: Static extra ``dev_data`` keys (dotted) sent with
             the command. Values may be int or nested via the path syntax.
+        config_gate: Optional config-based creation gate (see :data:`ConfigGate`).
+        max_value_fn: Optional upper bound from the device config, overriding
+            ``max_value`` (Thetford freezer: 2 or 3 levels by variant).
+        valid_if / translation_key: See :class:`SensorSpec`.
     """
 
     key: str
@@ -665,6 +724,10 @@ class NumberSpec:
     # the optimistic value would never confirm. Empty -> always writable.
     write_requires: dict[str, tuple[Any, ...]] = field(default_factory=dict)
     write_requires_key: str | None = None
+    config_gate: ConfigGate | None = None
+    max_value_fn: Callable[[Mapping[str, Any]], float | None] | None = None
+    valid_if: DataGate | None = None
+    translation_key: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -704,6 +767,11 @@ class SelectSpec:
             selected``). Absent entry -> always offered.
         extra_command_fields: Static extra ``dev_data`` keys (dotted) sent with
             the command.
+        value_fn: Optional :data:`DataValue` computing the raw value instead of
+            reading ``path``.
+        translation_key: Optional own key in ``entity.select`` of strings.json
+            holding name *and* option texts; default is the shared
+            ``connect_select`` block (option texts only, English ``name``).
     """
 
     key: str
@@ -716,6 +784,8 @@ class SelectSpec:
     available_path: str | None = None
     # Optional config-based creation gate (MPPT load_mode: load_av == "1").
     config_gate: ConfigGate | None = None
+    value_fn: DataValue | None = None
+    translation_key: str | None = None
     option_av_flags: dict[str, str] = field(default_factory=dict)
     # Optional dev_stat path locking control on 6/7; see ClimateSpec.lock_path.
     lock_path: str | None = None
@@ -839,3 +909,13 @@ class ConnectDeviceDescriptor:
     # mode-keyed level/setpoint field to start), where the builder must be able
     # to drop fields the fragment carried.
     command_block_authoritative: bool = False
+    # Delta devices (Thetford, Votronic): builds the payload from only what was
+    # commanded. Mutually exclusive with command_block. See CommandDeltaBuilder.
+    command_delta: CommandDeltaBuilder | None = None
+    # Refuses commands the device would drop without a trace. See CommandGuard.
+    command_guard: CommandGuard | None = None
+    # dev_data paths the generic mirror showed as raw sensors before this
+    # descriptor existed and that now live on in a translated entity (or are not
+    # worth one). An install that already has such a sensor keeps it unchanged,
+    # with its history; nobody else gets it.
+    legacy_mirror_paths: tuple[str, ...] = ()

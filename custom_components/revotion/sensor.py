@@ -27,16 +27,18 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .connect import (
     DEV_STAT_KEY,
-    config_gate_ok,
     connect_device_label,
+    data_gate_ok,
     flatten_connect_capability,
     get_descriptor,
     has_descriptor,
+    has_registry_row,
     humanize_path,
     is_path_available,
     read_dev_data_path,
     reconcile_gated_entities,
     resolve_connect_device,
+    spec_presence,
 )
 from .connect.descriptors import ArraySensorSpec, EnumSensorSpec, SensorSpec
 from .connect.entity import resolve_entity_category, resolve_sensor_device_class, resolve_sensor_state_class
@@ -565,7 +567,10 @@ class RevotionConnectDescriptorSensor(RevotionCapabilityMixin, CoordinatorEntity
         self._attr_unique_id = f"revotion_{self._brain_mac}_{self._node_mac}_{cap_index}_{spec.key}"
         self._attr_device_info = {"identifiers": {(DOMAIN, self._node_mac)}}
         # has_entity_name=True: device carries the name, entity is just the field.
-        self._attr_name = spec.name
+        if spec.translation_key is not None:
+            self._attr_translation_key = spec.translation_key
+        else:
+            self._attr_name = spec.name
         self._attr_device_class = resolve_sensor_device_class(spec.device_class)
         if spec.unit is not None:
             self._attr_native_unit_of_measurement = spec.unit
@@ -596,7 +601,7 @@ class RevotionConnectDescriptorSensor(RevotionCapabilityMixin, CoordinatorEntity
     def native_value(self) -> float | int | str | None:
         """Return the current value at this spec's dev_data path."""
         cap = self._find_capability()
-        if cap is None:
+        if cap is None or not data_gate_ok(cap, self._spec.valid_if):
             return None
         return read_dev_data_path(cap, self._spec.path)
 
@@ -649,7 +654,7 @@ class RevotionConnectEnumSensor(RevotionCapabilityMixin, CoordinatorEntity[Revot
     def _raw_code(self) -> int | None:
         """Return the current wire code as int, or None if absent/non-numeric."""
         cap = self._find_capability()
-        if cap is None:
+        if cap is None or not data_gate_ok(cap, self._spec.valid_if):
             return None
         try:
             return int(read_dev_data_path(cap, self._spec.path))  # type: ignore[arg-type]
@@ -1106,6 +1111,7 @@ async def async_setup_entry(
         swept_generic.add(key)
         legal = {spec.key for spec in descriptor.sensors}
         legal |= {spec.key for spec in descriptor.enum_sensors}
+        legal |= set(descriptor.legacy_mirror_paths)
         for array_spec in descriptor.array_sensors:
             legal |= {f"{array_spec.key_prefix}_{n}" for n in range(1, array_spec.max_elements + 1)}
         prefix = f"revotion_{brain_norm}_{node_mac}_{capability.capability_index}_"
@@ -1152,14 +1158,18 @@ async def async_setup_entry(
                     _sweep_generic_mirror_rows(node_mac, capability, descriptor)
                     for spec in descriptor.sensors:
                         key = (node_mac, capability.capability_index, spec.key)
-                        if spec.available_path is not None or spec.config_gate is not None:
+                        if (
+                            spec.available_path is not None
+                            or spec.config_gate is not None
+                            or spec.seen_path is not None
+                        ):
                             # Gated spec (CAN battery *_av rows, BMV aux_typ /
                             # dc_meter rows): presence-reconciled like array
                             # elements so a flag flip adds/removes the entity.
-                            present = is_path_available(capability, spec.available_path) and config_gate_ok(
-                                capability, spec.config_gate
-                            )
                             unique_id = f"revotion_{brain_norm}_{node_mac}_{capability.capability_index}_{spec.key}"
+                            present = spec_presence(hass, "sensor", unique_id, capability, spec)
+                            if present is None:
+                                continue
                             array_candidates.append(
                                 (key, present, unique_id, _make_descriptor_sensor(node, capability, spec))
                             )
@@ -1180,6 +1190,9 @@ async def async_setup_entry(
                         key = (node_mac, capability.capability_index, enum_spec.key)
                         if key in connect_entities:
                             continue
+                        unique_id = f"revotion_{brain_norm}_{node_mac}_{capability.capability_index}_{enum_spec.key}"
+                        if not spec_presence(hass, "sensor", unique_id, capability, enum_spec):
+                            continue
                         enum_entity = RevotionConnectEnumSensor(
                             coordinator=coordinator,
                             brain_mac=brain_mac,
@@ -1190,6 +1203,21 @@ async def async_setup_entry(
                         )
                         connect_entities.track(key, enum_entity)
                         entities.append(enum_entity)
+                    for path in descriptor.legacy_mirror_paths:
+                        key = (node_mac, capability.capability_index, path)
+                        unique_id = f"revotion_{brain_norm}_{node_mac}_{capability.capability_index}_{path}"
+                        if key in connect_entities or not has_registry_row(hass, "sensor", unique_id):
+                            continue
+                        legacy_entity = RevotionConnectSensor(
+                            coordinator=coordinator,
+                            brain_mac=brain_mac,
+                            node_mac=node.mac_address,
+                            cap_index=capability.capability_index,
+                            flat_path=path,
+                            device_code=device_code,
+                        )
+                        connect_entities.track(key, legacy_entity)
+                        entities.append(legacy_entity)
                     for array_spec in descriptor.array_sensors:
                         # Only an array actually present in dev_data is
                         # authoritative; absent means "no information" -- skip

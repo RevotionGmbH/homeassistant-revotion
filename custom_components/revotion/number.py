@@ -20,12 +20,15 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .connect import (
+    connect_config,
+    data_gate_ok,
     get_descriptor,
     has_descriptor,
     is_path_available,
     read_dev_data_path,
     reconcile_gated_entities,
     resolve_connect_device,
+    spec_presence,
 )
 from .connect.control import ConnectCommandMixin, set_dev_data_path
 from .connect.descriptors import NumberSpec
@@ -75,7 +78,10 @@ class RevotionConnectNumber(
         self._attr_unique_id = f"revotion_{brain_mac_normalized}_{self._node_mac}_{cap_index}_{spec.key}"
         self._attr_device_info = {"identifiers": {(DOMAIN, self._node_mac)}}
         # has_entity_name=True: device carries the name, entity is just the field.
-        self._attr_name = spec.name
+        if spec.translation_key is not None:
+            self._attr_translation_key = spec.translation_key
+        else:
+            self._attr_name = spec.name
         self._attr_native_min_value = spec.min_value
         self._attr_native_max_value = spec.max_value
         self._attr_native_step = spec.step
@@ -100,12 +106,22 @@ class RevotionConnectNumber(
         return is_path_available(cap, self._spec.available_path)
 
     @property
+    def native_max_value(self) -> float:
+        """Return the upper bound, from the device config where the spec says so."""
+        cap = self._find_capability()
+        if self._spec.max_value_fn is not None and cap is not None:
+            configured = self._spec.max_value_fn(connect_config(cap))
+            if configured is not None:
+                return configured
+        return self._spec.max_value
+
+    @property
     def native_value(self) -> float | None:
         """Return the setpoint (optimistic value wins until echo)."""
         if self._optimistic_value is not None:
             return self._optimistic_value
         cap = self._find_capability()
-        if cap is None:
+        if cap is None or not data_gate_ok(cap, self._spec.valid_if):
             return None
         value = read_dev_data_path(cap, self._spec.path)
         return float(value) if isinstance(value, (int, float)) else None
@@ -215,8 +231,10 @@ async def async_setup_entry(
                 assert descriptor is not None
                 for spec in descriptor.numbers:
                     key = (node_mac, capability.capability_index, spec.key)
-                    present = is_path_available(capability, spec.available_path)
                     unique_id = f"revotion_{brain_norm}_{node_mac}_{capability.capability_index}_{spec.key}"
+                    present = spec_presence(hass, "number", unique_id, capability, spec)
+                    if present is None:
+                        continue
                     candidates.append(
                         (key, present, unique_id, _make_connect_number(node, capability, device_code, spec))
                     )

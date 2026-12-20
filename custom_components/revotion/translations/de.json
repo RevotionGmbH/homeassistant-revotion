@@ -8,7 +8,7 @@
           "json_config": "Konfigurations-JSON"
         },
         "data_description": {
-          "json_config": "Öffne in der Revotion App System > REMOTE > Fernzugriff teilen, kopiere den Inhalt des QR-Codes und füge das JSON hier ein."
+          "json_config": "Öffne in der Revotion App System > REMOTE > Fernzugriff teilen, tippe den QR-Code an, dann auf Kopieren, und füge den Text hier ein."
         }
       },
       "confirm": {
@@ -22,7 +22,7 @@
           "json_config": "Konfigurations-JSON"
         },
         "data_description": {
-          "json_config": "Öffne in der Revotion App System > REMOTE > Fernzugriff teilen, kopiere den Inhalt des QR-Codes und füge das JSON hier ein."
+          "json_config": "Öffne in der Revotion App System > REMOTE > Fernzugriff teilen, tippe den QR-Code an, dann auf Kopieren, und füge den Text hier ein."
         }
       }
     },
@@ -30,7 +30,7 @@
       "invalid_json": "Ungültiges JSON-Format. Bitte füge die vollständige Konfiguration aus der Revotion App ein.",
       "invalid_auth": "Authentifizierung fehlgeschlagen. Das Token ist möglicherweise abgelaufen oder ungültig.",
       "cannot_connect": "Keine Verbindung zur Revotion API möglich. Bitte prüfe deine Internetverbindung.",
-      "no_subscription": "Ein Revotion Premium-Abonnement ist erforderlich.",
+      "access_refused": "Die Revotion-Cloud hat den Zugriff auf dieses BRAIN abgelehnt. Bitte wende dich an den Revotion-Support.",
       "brain_not_found": "Brain nicht gefunden. Bitte überprüfe die MAC-Adresse.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten."
     },
@@ -233,6 +233,132 @@
       },
       "level_voltage": {
         "name": "Sensorspannung"
+      },
+      "connect_device_status": {
+        "name": "Gerätestatus"
+      },
+      "connect_error_code": {
+        "name": "Fehlercode"
+      },
+      "thetford_temperature": {
+        "name": "Temperatur"
+      },
+      "thetford_dc_voltage": {
+        "name": "Spannung am Kühlschrank"
+      },
+      "thetford_ac_voltage": {
+        "name": "Netzspannung"
+      },
+      "thetford_error": {
+        "name": "Fehler",
+        "state": {
+          "none": "Kein Fehler",
+          "e01": "Gasheizung an, ohne angefordert zu sein",
+          "e02": "Falsche Rückmeldung vom Steuermodul",
+          "e03": "Gasbetrieb gesperrt",
+          "e04": "12-V-Heizung ausgefallen",
+          "e05": "12-V-Heizung an, ohne angefordert zu sein",
+          "e06": "12-V-Spannung außerhalb des Bereichs",
+          "e07": "Kein D+-Signal",
+          "e08": "230-V-Heizung ausgefallen",
+          "e09": "230-V-Heizung an, ohne angefordert zu sein",
+          "e10": "230-V-Spannung außerhalb des Bereichs",
+          "e11": "Automatik: keine Energiequelle verfügbar",
+          "e12": "Keine Verbindung zum Bedienteil",
+          "e13": "Kein Temperaturfühler",
+          "e14": "Lüfter im Kühlraum defekt",
+          "e15": "Lüfter am Kondensator defekt",
+          "e17": "Lüfter im Gefrierfach defekt",
+          "e19": "2-Wege-Ventil defekt",
+          "e20": "Temperaturfühler im Kühlraum defekt",
+          "e21": "Temperaturfühler im Gefrierfach defekt",
+          "e22": "Umgebungstemperaturfühler defekt",
+          "e23": "CI-BUS-Fehler",
+          "e25": "Versorgungsspannung zu niedrig oder zu hoch",
+          "e26": "Abtauheizung arbeitet nicht",
+          "e27": "Überhitzungsschutz des Kompressors ausgelöst",
+          "unknown": "Unbekannt"
+        }
+      },
+      "thetford_source_in_use": {
+        "name": "Genutzte Energiequelle",
+        "state": {
+          "none": "Keine",
+          "gas": "Gas",
+          "v12": "12 V",
+          "ac": "230 V",
+          "unknown": "Unbekannt"
+        }
+      },
+      "votronic_charger_current": {
+        "name": "Ladestrom Landstrom"
+      },
+      "votronic_converter_current": {
+        "name": "Ladestrom Lichtmaschine"
+      },
+      "votronic_solar_current": {
+        "name": "Ladestrom Solar"
+      },
+      "votronic_panel_voltage": {
+        "name": "Modulspannung"
+      },
+      "votronic_board_voltage": {
+        "name": "Spannung Aufbaubatterie"
+      },
+      "votronic_starter_voltage": {
+        "name": "Spannung Starterbatterie"
+      },
+      "votronic_charger_phase": {
+        "name": "Ladephase Landstrom",
+        "state": {
+          "bulk": "Hauptladung",
+          "absorption": "Vollladung",
+          "float": "Erhaltungsladung",
+          "storage": "Lagerladung",
+          "unknown": "Unbekannt"
+        }
+      },
+      "votronic_converter_phase": {
+        "name": "Ladephase Lichtmaschine",
+        "state": {
+          "bulk": "Hauptladung",
+          "absorption": "Vollladung",
+          "float": "Erhaltungsladung",
+          "storage": "Lagerladung",
+          "unknown": "Unbekannt"
+        }
+      },
+      "votronic_solar_phase": {
+        "name": "Ladephase Solar",
+        "state": {
+          "bulk": "Hauptladung",
+          "absorption": "Vollladung",
+          "float": "Erhaltungsladung",
+          "storage": "Lagerladung",
+          "unknown": "Unbekannt"
+        }
+      },
+      "votronic_charging_profile": {
+        "name": "Ladekennlinie",
+        "state": {
+          "lead_acid": "Blei-Säure",
+          "gel": "Gel",
+          "agm_14_4": "AGM 14,4 V",
+          "agm_14_7": "AGM 14,7–14,8 V",
+          "lifepo4_13_9": "LiFePO4 13,9 V",
+          "lifepo4_14_2": "LiFePO4 14,2 V",
+          "lifepo4_14_4": "LiFePO4 14,4 V",
+          "lifepo4_14_6": "LiFePO4 14,6 V",
+          "lifepo4_14_8": "LiFePO4 14,8 V",
+          "agm_28_8": "AGM 28,8 V",
+          "agm_29_4": "AGM 29,4–29,6 V",
+          "lifepo4_27_8": "LiFePO4 27,8 V",
+          "lifepo4_28_4": "LiFePO4 28,4 V",
+          "lifepo4_28_8": "LiFePO4 28,8 V",
+          "lifepo4_29_2": "LiFePO4 29,2 V",
+          "lifepo4_29_6": "LiFePO4 29,6 V",
+          "unknown": "Unbekannt"
+        }
       }
     },
     "switch": {
@@ -241,6 +367,24 @@
       },
       "switch_channel": {
         "name": "Kanal {channel}"
+      },
+      "thetford_fridge": {
+        "name": "Kühlschrank"
+      },
+      "thetford_night_mode": {
+        "name": "Nachtmodus"
+      },
+      "thetford_freezer": {
+        "name": "Gefrierfach"
+      },
+      "thetford_frame_heater": {
+        "name": "Rahmenheizung"
+      },
+      "votronic_reduce_mains_power": {
+        "name": "Landstrom drosseln"
+      },
+      "votronic_reduce_alternator_load": {
+        "name": "Lichtmaschine entlasten"
       }
     },
     "select": {
@@ -265,6 +409,22 @@
           "turbo": "Turbo",
           "fan_speed": "Kühlstufe",
           "target_temp": "Zieltemperatur"
+        }
+      },
+      "thetford_cooling_mode": {
+        "name": "Kühlmodus",
+        "state": {
+          "level": "Stufen",
+          "automatic": "Automatik"
+        }
+      },
+      "thetford_energy_source": {
+        "name": "Energiequelle",
+        "state": {
+          "automatic": "Automatik",
+          "gas": "Gas",
+          "v12": "12 V",
+          "ac": "230 V"
         }
       }
     },
@@ -293,6 +453,36 @@
       },
       "node_connectivity": {
         "name": "Verbindung"
+      },
+      "thetford_door": {
+        "name": "Tür"
+      },
+      "thetford_d_plus": {
+        "name": "D+ (Motor läuft)"
+      },
+      "votronic_charger_fault": {
+        "name": "Störung Netzladegerät"
+      },
+      "votronic_charger_reduced_power": {
+        "name": "Netzladegerät reduzierte Leistung"
+      },
+      "votronic_solar_priority": {
+        "name": "Solarvorrang"
+      },
+      "votronic_converter_active": {
+        "name": "Ladewandler"
+      },
+      "votronic_converter_fault": {
+        "name": "Störung Ladewandler"
+      },
+      "votronic_converter_reduced_power": {
+        "name": "Ladewandler reduzierte Leistung"
+      },
+      "votronic_solar_fault": {
+        "name": "Störung Solarregler"
+      },
+      "votronic_solar_reduced_power": {
+        "name": "Solarregler reduzierte Leistung"
       }
     },
     "device_tracker": {
@@ -310,6 +500,17 @@
             }
           }
         }
+      }
+    },
+    "number": {
+      "thetford_cooling_level": {
+        "name": "Kühlstufe"
+      },
+      "thetford_target_temperature": {
+        "name": "Zieltemperatur"
+      },
+      "thetford_freezer_level": {
+        "name": "Gefrierfach-Stufe"
       }
     }
   },
@@ -334,6 +535,18 @@
     },
     "number_write_not_allowed": {
       "message": "Dieser Wert lässt sich nur im passenden Betriebsmodus einstellen."
+    },
+    "connect_device_not_found": {
+      "message": "Das Gerät antwortet nicht und lässt sich deshalb gerade nicht bedienen."
+    },
+    "thetford_fridge_off": {
+      "message": "Der Kühlschrank nimmt diese Einstellung nur an, solange er eingeschaltet ist."
+    },
+    "thetford_room_sensor_silent": {
+      "message": "Der zugeordnete Temperatursensor liefert gerade keinen Wert. Die Automatik lässt sich erst wieder einschalten, wenn er Werte liefert."
+    },
+    "votronic_channel_silent": {
+      "message": "Dieser Teil des Votronic-Geräts antwortet gerade nicht. Er nimmt die Einstellung nur an, solange er lädt."
     }
   }
 }

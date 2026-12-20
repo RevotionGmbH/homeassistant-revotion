@@ -16,6 +16,7 @@ from homeassistant.helpers.event import async_call_later
 
 from .const import (
     ACK_FAILURE_REASONS,
+    ACK_REASON_REPLACED,
     ACK_STATE_DELIVERED,
     ACK_STATE_FAILED,
     ACK_STATE_QUEUED,
@@ -98,6 +99,20 @@ def dev_data_fragment_confirmed(fragment: Mapping[str, Any], dev_data: Mapping[s
         elif dev_data.get(key) != value:
             return False
     return True
+
+
+def prune_confirmed(fragment: Mapping[str, Any], dev_data: Mapping[str, Any]) -> dict[str, Any]:
+    """Return ``fragment`` without the leaves ``dev_data`` already reports."""
+    pending: dict[str, Any] = {}
+    for key, value in fragment.items():
+        reported = dev_data.get(key)
+        if isinstance(value, Mapping):
+            child = prune_confirmed(value, reported if isinstance(reported, Mapping) else {})
+            if child:
+                pending[key] = child
+        elif reported != value:
+            pending[key] = value
+    return pending
 
 
 @dataclass(frozen=True)
@@ -488,7 +503,8 @@ def process_command_ack(host: Any, revert: Any, timeout_cb: Any) -> bool:
       command may go out) but the optimistic value stays until the data echo
       confirms it -- clearing it here would bounce the UI to the stale value.
     - ``failed``: terminal. Lock released, optimistic reverted via ``revert``,
-      user notified immediately (instead of after the 60 s timeout).
+      user notified immediately (instead of after the 60 s timeout). Exception:
+      ``replaced`` (ACK_REASON_REPLACED) reverts to the real data silently.
 
     ``timeout_cb`` is the host's existing timeout callback (used for the
     queued reschedule). Returns True when the ack changed host state (caller
@@ -543,6 +559,9 @@ def process_command_ack(host: Any, revert: Any, timeout_cb: Any) -> bool:
             host._timeout_cancel()
             host._timeout_cancel = None
         revert()
+        if ack.reason == ACK_REASON_REPLACED:
+            _LOGGER.debug("ACK REPLACED %s: a newer command for this capability took over", entity_name)
+            return True
         reason = ACK_FAILURE_REASONS.get(ack.reason or 0, f"failure code {ack.reason}")
         _LOGGER.warning("ACK FAILED %s: %s", entity_name, reason)
         if host.hass is not None:

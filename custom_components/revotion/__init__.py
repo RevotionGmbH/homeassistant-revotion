@@ -13,11 +13,10 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api_client import RevotionApiClient, RevotionAuthError, RevotionConnectionError
+from .api_client import RevotionApiClient, RevotionApiError, RevotionAuthError, RevotionConnectionError
 from .const import (
     CONF_BRAIN_MAC,
     CONF_BRAIN_NAME,
-    CONF_SUBSCRIPTION_EXPIRY,
     CONF_TOKEN,
     CONF_TOKEN_EXPIRY,
     DOMAIN,
@@ -52,9 +51,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: RevotionConfigEntry) -> 
         raise ConfigEntryAuthFailed("Token expired or invalid") from err
     except RevotionConnectionError as err:
         raise ConfigEntryNotReady(f"Cannot connect to Revotion API: {err}") from err
+    except RevotionApiError as err:
+        # 403 (access refused) / 404 (Brain unknown): retry instead of a
+        # permanent setup error, so the entry comes back on its own once the
+        # cloud accepts the Brain again.
+        raise ConfigEntryNotReady(str(err)) from err
 
     _check_token_expiry(hass, entry)
-    _check_subscription_expiry(hass, entry)
 
     # 2. Create TLS context in executor thread (non-blocking)
     # The HA endpoints (mqtt-ha / api-ha) present public Let's Encrypt certs, so
@@ -212,29 +215,4 @@ def _check_token_expiry(hass: HomeAssistant, entry: ConfigEntry) -> None:
             ),
             title="Revotion Token Expiring Soon",
             notification_id=f"revotion_token_expiry_{entry.entry_id}",
-        )
-
-
-def _check_subscription_expiry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Create persistent notification if subscription expires within 14 days."""
-    expiry_str = entry.data.get(CONF_SUBSCRIPTION_EXPIRY)
-    if not expiry_str:
-        return
-
-    expiry = datetime.fromisoformat(expiry_str)
-    if expiry.tzinfo is None:
-        expiry = expiry.replace(tzinfo=UTC)
-    remaining = expiry - datetime.now(tz=UTC)
-
-    if remaining.days < TOKEN_EXPIRY_WARNING_DAYS:
-        brain_name = entry.data.get(CONF_BRAIN_NAME, "Unknown")
-        persistent_notification.async_create(
-            hass,
-            message=(
-                f"Your Revotion subscription for **{brain_name}** "
-                f"expires in {remaining.days} days.\n\n"
-                "Renew your subscription in the Revotion App."
-            ),
-            title="Revotion Subscription Expiring Soon",
-            notification_id=f"revotion_subscription_expiry_{entry.entry_id}",
         )

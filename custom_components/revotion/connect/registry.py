@@ -27,12 +27,14 @@ from .devices.dometic_fridge import FRIDGE_DESCRIPTOR
 from .devices.ecoflow import ECOFLOW_DESCRIPTOR
 from .devices.phoenix_charger import PHOENIX_CHARGER_DESCRIPTOR
 from .devices.phoenix_inverter import PHOENIX_INVERTER_DESCRIPTOR
+from .devices.thetford_fridge import THETFORD_ABSORBER_DESCRIPTOR, THETFORD_COMPRESSOR_DESCRIPTOR
 from .devices.thitronik import THITRONIK_DESCRIPTOR
 from .devices.truma_combi import TRUMA_COMBI_DESCRIPTOR
 from .devices.truma_cpp import TRUMA_CPP_DESCRIPTOR
 from .devices.ve_direct_bmv import VE_DIRECT_BMV_DESCRIPTOR
 from .devices.ve_direct_mppt import VE_DIRECT_MPPT_DESCRIPTOR
 from .devices.ve_direct_orion_xs import VE_DIRECT_ORION_XS_DESCRIPTOR
+from .devices.votronic_ci import VOTRONIC_CI_DESCRIPTOR
 
 # device_code -> descriptor. Populated as each device category is implemented.
 DEVICE_REGISTRY: dict[int, ConnectDeviceDescriptor] = {
@@ -54,6 +56,10 @@ DEVICE_REGISTRY: dict[int, ConnectDeviceDescriptor] = {
     CAN_BATTERY_DESCRIPTOR.device: CAN_BATTERY_DESCRIPTOR,
     # Phase 9: Autoterm Air heater (firmware 0x130, app control since 2026).
     AUTOTERM_DESCRIPTOR.device: AUTOTERM_DESCRIPTOR,
+    # Phase 10: CI-BUS devices (Brain >= 2.4.5), both commanded by delta.
+    THETFORD_ABSORBER_DESCRIPTOR.device: THETFORD_ABSORBER_DESCRIPTOR,
+    THETFORD_COMPRESSOR_DESCRIPTOR.device: THETFORD_COMPRESSOR_DESCRIPTOR,
+    VOTRONIC_CI_DESCRIPTOR.device: VOTRONIC_CI_DESCRIPTOR,
 }
 
 

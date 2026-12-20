@@ -68,14 +68,16 @@ def parse_revotion_json(raw: str) -> dict[str, Any]:
     try:
         backend = data["backendAccessData"]
         brain = data["brain"]
+        # Optional: informational only, and the app may stop sending it.
+        subscription = backend.get("subscription") or {}
 
         return {
             CONF_TOKEN: backend["token"]["value"],
             CONF_TOKEN_EXPIRY: backend["token"]["expiry"],
             CONF_BRAIN_MAC: brain["macAddress"],
             CONF_BRAIN_NAME: brain["boardName"],
-            CONF_SUBSCRIPTION_TYPE: backend["subscription"]["type"],
-            CONF_SUBSCRIPTION_EXPIRY: backend["subscription"]["expiresAt"],
+            CONF_SUBSCRIPTION_TYPE: subscription.get("type"),
+            CONF_SUBSCRIPTION_EXPIRY: subscription.get("expiresAt"),
         }
     except (KeyError, TypeError) as err:
         raise InvalidJsonError(f"Missing required field in JSON: {err}") from err
@@ -102,7 +104,9 @@ class RevotionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 # Set unique_id early for duplicate detection (before API call)
                 mac = normalize_mac(parsed[CONF_BRAIN_MAC])
-                await self.async_set_unique_id(mac)
+                # An abandoned dialog (closed tab or app) keeps its flow open
+                # in HA; it must not block a new attempt for the same Brain.
+                await self.async_set_unique_id(mac, raise_on_progress=False)
                 self._abort_if_unique_id_configured()
 
                 # Validate token via REST API (use original MAC format for API)
@@ -114,7 +118,7 @@ class RevotionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 except RevotionAuthError:
                     errors["base"] = "invalid_auth"
                 except RevotionSubscriptionError:
-                    errors["base"] = "no_subscription"
+                    errors["base"] = "access_refused"
                 except RevotionNotFoundError:
                     errors["base"] = "brain_not_found"
                 except RevotionConnectionError:
@@ -178,7 +182,7 @@ class RevotionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 except RevotionAuthError:
                     errors["base"] = "invalid_auth"
                 except RevotionSubscriptionError:
-                    errors["base"] = "no_subscription"
+                    errors["base"] = "access_refused"
                 except RevotionNotFoundError:
                     errors["base"] = "brain_not_found"
                 except RevotionConnectionError:
@@ -187,10 +191,9 @@ class RevotionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "unknown"
                 else:
                     _LOGGER.info(
-                        "Reauth successful for Brain %s, token expires %s, subscription expires %s",
+                        "Reauth successful for Brain %s, token expires %s",
                         parsed.get(CONF_BRAIN_NAME),
                         parsed.get(CONF_TOKEN_EXPIRY),
-                        parsed.get(CONF_SUBSCRIPTION_EXPIRY),
                     )
                     return self.async_update_reload_and_abort(
                         reauth_entry,

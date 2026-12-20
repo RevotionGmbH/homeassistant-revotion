@@ -14,7 +14,9 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
-from ..const import CONNECT_DEVICE_LABELS, ConnectDevice
+from homeassistant.helpers import entity_registry as er
+
+from ..const import CONNECT_DEVICE_LABELS, DOMAIN, ConnectDevice
 from .coding import bool_to_int01, int01_to_bool, is_boolish
 from .descriptors import ConnectDeviceDescriptor
 from .discovery import reconcile_gated_entities, remove_gated_entity
@@ -22,6 +24,8 @@ from .flatten import flatten_dev_data
 from .registry import get_descriptor, has_descriptor
 
 if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
     from ..models import Capability
 
 # Keys carried alongside ``dev_data`` in a Connect /data payload that are not
@@ -47,12 +51,16 @@ __all__ = [
     "DEV_STAT_KEY",
     "ConnectDeviceDescriptor",
     "bool_to_int01",
+    "connect_config",
+    "connect_dev_data",
     "connect_device_label",
     "control_lock_reason",
+    "data_gate_ok",
     "flatten_connect_capability",
     "flatten_dev_data",
     "get_descriptor",
     "has_descriptor",
+    "has_registry_row",
     "humanize_path",
     "int01_to_bool",
     "is_boolish",
@@ -61,6 +69,7 @@ __all__ = [
     "reconcile_gated_entities",
     "remove_gated_entity",
     "resolve_connect_device",
+    "spec_presence",
 ]
 
 
@@ -170,7 +179,53 @@ def is_path_available(capability: Capability, path: str | None) -> bool:
     return read_dev_data_path(capability, path) not in _UNAVAILABLE_VALUES
 
 
-def config_gate_ok(capability: Capability, gate: Callable[[Mapping[str, Any]], bool] | None) -> bool:
+def connect_dev_data(capability: Capability | None) -> dict[str, Any]:
+    """Return the capability's ``dev_data`` object, empty while there is none."""
+    dev_data = capability.data.get("dev_data") if capability is not None else None
+    return dev_data if isinstance(dev_data, dict) else {}
+
+
+def data_gate_ok(capability: Capability | None, gate: Callable[[Mapping[str, Any]], bool] | None) -> bool:
+    """Return whether a spec's value is a real reading (``descriptors.DataGate``)."""
+    return gate is None or gate(connect_dev_data(capability))
+
+
+def connect_config(capability: Capability) -> dict[str, Any]:
+    """Return the device config with ``dev_conf`` flattened on top (both sync shapes)."""
+    merged: dict[str, Any] = dict(capability.config.data)
+    dev_conf = merged.get("dev_conf")
+    if isinstance(dev_conf, dict):
+        merged.update(dev_conf)
+    return merged
+
+
+def has_registry_row(hass: HomeAssistant, entity_domain: str, unique_id: str) -> bool:
+    """Return whether HA already knows an entity of ours with this unique_id."""
+    return er.async_get(hass).async_get_entity_id(entity_domain, DOMAIN, unique_id) is not None
+
+
+def spec_presence(
+    hass: HomeAssistant, entity_domain: str, unique_id: str, capability: Capability, spec: Any
+) -> bool | None:
+    """Resolve a spec's creation gates: create (True), remove (False), leave alone (None).
+
+    Combines ``available_path``, ``config_gate`` and ``seen_path`` (whichever the
+    spec type has). ``None`` means the device has not told us yet whether it has
+    this unit. An entity HA already knows from an earlier session is then set up
+    again, so it does not turn into an orphan after a restart.
+    """
+    if not is_path_available(capability, getattr(spec, "available_path", None)):
+        return False
+    gate = config_gate_ok(capability, getattr(spec, "config_gate", None))
+    if gate is False:
+        return False
+    seen_path = getattr(spec, "seen_path", None)
+    if gate is None or (seen_path is not None and not int01_to_bool(read_dev_data_path(capability, seen_path))):
+        return True if has_registry_row(hass, entity_domain, unique_id) else None
+    return True
+
+
+def config_gate_ok(capability: Capability, gate: Callable[[Mapping[str, Any]], bool | None] | None) -> bool | None:
     """Return whether a spec's optional config-based creation gate passes.
 
     ``gate`` (see ``descriptors.ConfigGate``) is evaluated against a merged
@@ -179,16 +234,12 @@ def config_gate_ok(capability: Capability, gate: Callable[[Mapping[str, Any]], b
     under ``dev_conf`` (same dual shape as the lock's ``config_flag`` and the
     Thitronik sensor-type list), so gates never need to know which shape
     arrived. Values stay the raw sync strings (``"1"``, ``"2"``); gates
-    compare accordingly. ``None`` means no gate -> create.
+    compare accordingly. ``None`` means no gate -> create. A gate that returns
+    ``None`` cannot tell yet (see :func:`spec_presence`).
     """
     if gate is None:
         return True
-    config_data = capability.config.data
-    merged: dict[str, Any] = dict(config_data)
-    dev_conf = config_data.get("dev_conf")
-    if isinstance(dev_conf, dict):
-        merged.update(dev_conf)
-    return gate(merged)
+    return gate(connect_config(capability))
 
 
 def control_lock_reason(capability: Capability, lock_path: str | None) -> str | None:

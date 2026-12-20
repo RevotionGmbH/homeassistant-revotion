@@ -65,10 +65,16 @@ ACK_FAILURE_REASONS: dict[int, str] = {
     1: "node unreachable (radio send failed)",
     2: "node missed its wake window",
     3: "brain command queue full",
-    # Brain >= 2.4.0: an automation rule holds the capability. Codes 4-9, 11
+    # Brain >= 2.4.0: an automation rule holds the capability. Codes 4-9
     # and 12 only answer document (rule/scene) commands, never ctr_data.
     10: "blocked by an automation rule",
+    11: "the device does not support this command",
 }
+
+# Brain >= 2.4.6 (docs/cmd_ack.md): the queued command was replaced by a newer
+# one for the same capability (e.g. from the app). Terminal, but not a failure:
+# the newer command carries the state, so the user is not notified.
+ACK_REASON_REPLACED = 16
 
 # Persistent-notification body when a command gets no MQTT echo within the
 # timeout. Shared by all three command paths (native switch, RevotionCommandMixin,
@@ -192,6 +198,10 @@ class ConnectDevice(IntEnum):
     DOMETIC_FRIDGE = 1792
     DOMETIC_FRESHJET = 1793
     DOMETIC_FRIDGE_ABS = 1794
+    # Thetford CI-BUS fridges and Votronic CI-BUS chargers (Brain >= 2.4.5).
+    THETFORD_FRIDGE_ABS = 2049
+    THETFORD_FRIDGE_COMP = 2050
+    VOTRONIC_CI = 2304
 
 
 CAPABILITY_PLATFORM_MAP: dict[CapabilityType, Platform] = {
@@ -242,6 +252,9 @@ CONNECT_DEVICE_LABELS: dict[ConnectDevice, str] = {
     ConnectDevice.DOMETIC_FRIDGE: "Dometic Fridge (Compressor)",
     ConnectDevice.DOMETIC_FRESHJET: "Dometic FreshJet",
     ConnectDevice.DOMETIC_FRIDGE_ABS: "Dometic Fridge (Absorber)",
+    ConnectDevice.THETFORD_FRIDGE_ABS: "Thetford Fridge (Absorber)",
+    ConnectDevice.THETFORD_FRIDGE_COMP: "Thetford Fridge (Compressor)",
+    ConnectDevice.VOTRONIC_CI: "Votronic",
 }
 
 

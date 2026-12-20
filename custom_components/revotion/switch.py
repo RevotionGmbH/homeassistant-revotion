@@ -28,7 +28,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .connect import (
     bool_to_int01,
-    config_gate_ok,
+    connect_dev_data,
+    data_gate_ok,
     get_descriptor,
     has_descriptor,
     int01_to_bool,
@@ -36,6 +37,7 @@ from .connect import (
     read_dev_data_path,
     reconcile_gated_entities,
     resolve_connect_device,
+    spec_presence,
 )
 from .connect.control import ConnectCommandMixin, set_dev_data_path
 from .connect.descriptors import SwitchSpec
@@ -366,7 +368,10 @@ class RevotionConnectSwitch(
         # has_entity_name=True: the device carries the name, the entity is just
         # the field ("Gas"). No config_name prefix -> HA shows "<device> Gas",
         # not "<device> <app name> Gas".
-        self._attr_name = spec.name
+        if spec.translation_key is not None:
+            self._attr_translation_key = spec.translation_key
+        else:
+            self._attr_name = spec.name
         self._attr_device_class = resolve_switch_device_class(spec.device_class)
         self._attr_entity_category = resolve_entity_category(spec.entity_category)
 
@@ -383,17 +388,23 @@ class RevotionConnectSwitch(
         cap = self._find_capability()
         if not (super().available and self._node_reachable() and cap is not None):
             return False
-        return is_path_available(cap, self._spec.available_path)
+        return is_path_available(cap, self._spec.available_path) and data_gate_ok(cap, self._spec.valid_if)
+
+    def _state_from_data(self) -> bool | None:
+        """Return the 0/1 state decoded from dev_data (ignoring optimistic)."""
+        cap = self._find_capability()
+        if cap is None:
+            return None
+        if self._spec.value_fn is not None:
+            return int01_to_bool(self._spec.value_fn(connect_dev_data(cap)))
+        return int01_to_bool(read_dev_data_path(cap, self._spec.path))
 
     @property
     def is_on(self) -> bool | None:
         """Return the decoded 0/1 flag (optimistic value wins until echo)."""
         if self._optimistic_state is not None:
             return self._optimistic_state
-        cap = self._find_capability()
-        if cap is None:
-            return None
-        return int01_to_bool(read_dev_data_path(cap, self._spec.path))
+        return self._state_from_data()
 
     def _handle_coordinator_update(self) -> None:
         """Clear optimistic state and command lock once real data confirms it."""
@@ -408,10 +419,7 @@ class RevotionConnectSwitch(
         """Return True once the dev_data flag matches the optimistic state."""
         if self._optimistic_state is None:
             return True
-        cap = self._find_capability()
-        if cap is None:
-            return False
-        real = int01_to_bool(read_dev_data_path(cap, self._spec.path))
+        real = self._state_from_data()
         return real is not None and real == self._optimistic_state
 
     def _build_switch_command(self, value: bool) -> dict[str, Any]:
@@ -568,10 +576,10 @@ async def async_setup_entry(
                 assert descriptor is not None
                 for spec in descriptor.switches:
                     key = (node_mac, capability.capability_index, spec.key)
-                    present = is_path_available(capability, spec.available_path) and config_gate_ok(
-                        capability, spec.config_gate
-                    )
                     unique_id = f"revotion_{brain_norm}_{node_mac}_{capability.capability_index}_{spec.key}"
+                    present = spec_presence(hass, "switch", unique_id, capability, spec)
+                    if present is None:
+                        continue
                     candidates.append(
                         (key, present, unique_id, _make_connect_switch(node, capability, device_code, spec))
                     )

@@ -8,7 +8,7 @@
           "json_config": "Configuration JSON"
         },
         "data_description": {
-          "json_config": "In the Revotion App, go to System > REMOTE > Share remote access, copy the content of the QR code and paste the JSON here."
+          "json_config": "In the Revotion App, go to System > REMOTE > Share remote access, tap the QR code, then Copy, and paste the text here."
         }
       },
       "confirm": {
@@ -22,7 +22,7 @@
           "json_config": "Configuration JSON"
         },
         "data_description": {
-          "json_config": "In the Revotion App, go to System > REMOTE > Share remote access, copy the content of the QR code and paste the JSON here."
+          "json_config": "In the Revotion App, go to System > REMOTE > Share remote access, tap the QR code, then Copy, and paste the text here."
         }
       }
     },
@@ -30,7 +30,7 @@
       "invalid_json": "Invalid JSON format. Please paste the complete configuration from the Revotion App.",
       "invalid_auth": "Authentication failed. The token may be expired or invalid.",
       "cannot_connect": "Cannot connect to Revotion API. Please check your internet connection.",
-      "no_subscription": "A Revotion Premium subscription is required.",
+      "access_refused": "The Revotion cloud refused access to this Brain. Please contact Revotion support.",
       "brain_not_found": "Brain not found. Please verify the MAC address.",
       "unknown": "An unexpected error occurred."
     },
@@ -41,7 +41,144 @@
     }
   },
   "entity": {
+    "number": {
+      "thetford_cooling_level": {
+        "name": "Cooling level"
+      },
+      "thetford_target_temperature": {
+        "name": "Target temperature"
+      },
+      "thetford_freezer_level": {
+        "name": "Freezer level"
+      }
+    },
     "sensor": {
+      "connect_device_status": {
+        "name": "Device status"
+      },
+      "connect_error_code": {
+        "name": "Error code"
+      },
+      "thetford_temperature": {
+        "name": "Temperature"
+      },
+      "thetford_dc_voltage": {
+        "name": "Voltage at the fridge"
+      },
+      "thetford_ac_voltage": {
+        "name": "Mains voltage"
+      },
+      "thetford_error": {
+        "name": "Error",
+        "state": {
+          "none": "No error",
+          "e01": "Gas heater on when not requested",
+          "e02": "Incorrect feedback from the control module",
+          "e03": "Gas heater locked out",
+          "e04": "12 V heater failed",
+          "e05": "12 V heater on when not requested",
+          "e06": "12 V supply out of range",
+          "e07": "No D+ signal",
+          "e08": "230 V heater failed",
+          "e09": "230 V heater on when not requested",
+          "e10": "230 V supply out of range",
+          "e11": "Automatic mode: no power source available",
+          "e12": "No communication with the control panel",
+          "e13": "No temperature sensor",
+          "e14": "Cabinet fan defective",
+          "e15": "Condenser fan defective",
+          "e17": "Freezer fan defective",
+          "e19": "2-way valve defective",
+          "e20": "Cabinet temperature sensor defective",
+          "e21": "Freezer temperature sensor defective",
+          "e22": "Ambient temperature sensor defective",
+          "e23": "CI-BUS error",
+          "e25": "Supply voltage too low or too high",
+          "e26": "Defrost heater not working",
+          "e27": "Compressor thermal cut-out tripped",
+          "unknown": "Unknown"
+        }
+      },
+      "thetford_source_in_use": {
+        "name": "Source in use",
+        "state": {
+          "none": "None",
+          "gas": "Gas",
+          "v12": "12 V",
+          "ac": "230 V",
+          "unknown": "Unknown"
+        }
+      },
+      "votronic_charger_current": {
+        "name": "Mains charging current"
+      },
+      "votronic_converter_current": {
+        "name": "Alternator charging current"
+      },
+      "votronic_solar_current": {
+        "name": "Solar charging current"
+      },
+      "votronic_panel_voltage": {
+        "name": "Panel voltage"
+      },
+      "votronic_board_voltage": {
+        "name": "Leisure battery voltage"
+      },
+      "votronic_starter_voltage": {
+        "name": "Starter battery voltage"
+      },
+      "votronic_charger_phase": {
+        "name": "Mains charging phase",
+        "state": {
+          "bulk": "Bulk",
+          "absorption": "Absorption",
+          "float": "Float",
+          "storage": "Storage",
+          "unknown": "Unknown"
+        }
+      },
+      "votronic_converter_phase": {
+        "name": "Alternator charging phase",
+        "state": {
+          "bulk": "Bulk",
+          "absorption": "Absorption",
+          "float": "Float",
+          "storage": "Storage",
+          "unknown": "Unknown"
+        }
+      },
+      "votronic_solar_phase": {
+        "name": "Solar charging phase",
+        "state": {
+          "bulk": "Bulk",
+          "absorption": "Absorption",
+          "float": "Float",
+          "storage": "Storage",
+          "unknown": "Unknown"
+        }
+      },
+      "votronic_charging_profile": {
+        "name": "Charging profile",
+        "state": {
+          "lead_acid": "Lead-acid",
+          "gel": "Gel",
+          "agm_14_4": "AGM 14.4 V",
+          "agm_14_7": "AGM 14.7–14.8 V",
+          "lifepo4_13_9": "LiFePO4 13.9 V",
+          "lifepo4_14_2": "LiFePO4 14.2 V",
+          "lifepo4_14_4": "LiFePO4 14.4 V",
+          "lifepo4_14_6": "LiFePO4 14.6 V",
+          "lifepo4_14_8": "LiFePO4 14.8 V",
+          "agm_28_8": "AGM 28.8 V",
+          "agm_29_4": "AGM 29.4–29.6 V",
+          "lifepo4_27_8": "LiFePO4 27.8 V",
+          "lifepo4_28_4": "LiFePO4 28.4 V",
+          "lifepo4_28_8": "LiFePO4 28.8 V",
+          "lifepo4_29_2": "LiFePO4 29.2 V",
+          "lifepo4_29_6": "LiFePO4 29.6 V",
+          "unknown": "Unknown"
+        }
+      },
       "temperature": { "name": "Temperature" },
       "level": { "name": "Level" },
       "battery_soc": { "name": "SOC" },
@@ -128,10 +265,44 @@
       }
     },
     "switch": {
+      "thetford_fridge": {
+        "name": "Fridge"
+      },
+      "thetford_night_mode": {
+        "name": "Night mode"
+      },
+      "thetford_freezer": {
+        "name": "Freezer"
+      },
+      "thetford_frame_heater": {
+        "name": "Frame heater"
+      },
+      "votronic_reduce_mains_power": {
+        "name": "Reduce mains power"
+      },
+      "votronic_reduce_alternator_load": {
+        "name": "Reduce alternator load"
+      },
       "switch": { "name": "Switch" },
       "switch_channel": { "name": "Channel {channel}" }
     },
     "select": {
+      "thetford_cooling_mode": {
+        "name": "Cooling mode",
+        "state": {
+          "level": "Levels",
+          "automatic": "Automatic"
+        }
+      },
+      "thetford_energy_source": {
+        "name": "Energy source",
+        "state": {
+          "automatic": "Automatic",
+          "gas": "Gas",
+          "v12": "12 V",
+          "ac": "230 V"
+        }
+      },
       "connect_select": {
         "state": {
           "gas": "Gas",
@@ -164,6 +335,36 @@
       "ambient_light_channel": { "name": "Channel {channel}" }
     },
     "binary_sensor": {
+      "thetford_door": {
+        "name": "Door"
+      },
+      "thetford_d_plus": {
+        "name": "D+ (engine running)"
+      },
+      "votronic_charger_fault": {
+        "name": "Mains charger fault"
+      },
+      "votronic_charger_reduced_power": {
+        "name": "Mains charger reduced power"
+      },
+      "votronic_solar_priority": {
+        "name": "Solar priority"
+      },
+      "votronic_converter_active": {
+        "name": "Charging converter"
+      },
+      "votronic_converter_fault": {
+        "name": "Charging converter fault"
+      },
+      "votronic_converter_reduced_power": {
+        "name": "Charging converter reduced power"
+      },
+      "votronic_solar_fault": {
+        "name": "Solar controller fault"
+      },
+      "votronic_solar_reduced_power": {
+        "name": "Solar controller reduced power"
+      },
       "mqtt_connection": { "name": "MQTT connection" },
       "brain_online": { "name": "Online" },
       "switch_fuse": { "name": "Fuse" },
@@ -183,6 +384,18 @@
     }
   },
   "exceptions": {
+    "connect_device_not_found": {
+      "message": "The device does not answer, so it cannot be controlled right now."
+    },
+    "thetford_fridge_off": {
+      "message": "The fridge only takes this setting while it is switched on."
+    },
+    "thetford_room_sensor_silent": {
+      "message": "The linked temperature sensor is not delivering a value. The automatic can only be switched on once it does."
+    },
+    "votronic_channel_silent": {
+      "message": "This part of the Votronic device is not answering. It only takes the setting while it is charging."
+    },
     "commands_blocked_cellular": {
       "message": "Commands are only possible over WiFi."
     },

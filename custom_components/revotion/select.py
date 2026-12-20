@@ -20,13 +20,14 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .connect import (
-    config_gate_ok,
+    connect_dev_data,
     get_descriptor,
     has_descriptor,
     is_path_available,
     read_dev_data_path,
     reconcile_gated_entities,
     resolve_connect_device,
+    spec_presence,
 )
 from .connect.control import ConnectCommandMixin, set_dev_data_path
 from .connect.descriptors import SelectSpec
@@ -76,10 +77,13 @@ class RevotionConnectSelect(
         self._attr_unique_id = f"revotion_{brain_mac_normalized}_{self._node_mac}_{cap_index}_{spec.key}"
         self._attr_device_info = {"identifiers": {(DOMAIN, self._node_mac)}}
         # has_entity_name=True: device carries the name, entity is just the field.
-        self._attr_name = spec.name
         # Options stay machine values (state strings for automations); the
-        # frontend renders them via entity.select.connect_select.state.<option>.
-        self._attr_translation_key = "connect_select"
+        # frontend renders them via entity.select.<translation_key>.state.<option>.
+        if spec.translation_key is not None:
+            self._attr_translation_key = spec.translation_key
+        else:
+            self._attr_name = spec.name
+            self._attr_translation_key = "connect_select"
         self._attr_entity_category = resolve_entity_category(spec.entity_category)
 
     @property
@@ -123,10 +127,17 @@ class RevotionConnectSelect(
         """Return the mapped current option (optimistic value wins until echo)."""
         if self._optimistic_option is not None:
             return self._optimistic_option
+        return self._option_from_data()
+
+    def _option_from_data(self) -> str | None:
+        """Return the option decoded from dev_data (ignoring optimistic)."""
         cap = self._find_capability()
         if cap is None:
             return None
-        value = read_dev_data_path(cap, self._spec.path)
+        if self._spec.value_fn is not None:
+            value = self._spec.value_fn(connect_dev_data(cap))
+        else:
+            value = read_dev_data_path(cap, self._spec.path)
         return self._spec.value_to_option.get(value) if isinstance(value, int) else None
 
     def _handle_coordinator_update(self) -> None:
@@ -142,12 +153,7 @@ class RevotionConnectSelect(
         """Return True once the mapped dev_data option matches the optimistic one."""
         if self._optimistic_option is None:
             return True
-        cap = self._find_capability()
-        if cap is None:
-            return False
-        value = read_dev_data_path(cap, self._spec.path)
-        real = self._spec.value_to_option.get(value) if isinstance(value, int) else None
-        return real == self._optimistic_option
+        return self._option_from_data() == self._optimistic_option
 
     async def async_select_option(self, option: str) -> None:
         """Set the option by publishing its mapped raw value at write_path."""
@@ -217,10 +223,10 @@ async def async_setup_entry(
                 assert descriptor is not None
                 for spec in descriptor.selects:
                     key = (node_mac, capability.capability_index, spec.key)
-                    present = is_path_available(capability, spec.available_path) and config_gate_ok(
-                        capability, spec.config_gate
-                    )
                     unique_id = f"revotion_{brain_norm}_{node_mac}_{capability.capability_index}_{spec.key}"
+                    present = spec_presence(hass, "select", unique_id, capability, spec)
+                    if present is None:
+                        continue
                     candidates.append(
                         (key, present, unique_id, _make_connect_select(node, capability, device_code, spec))
                     )

@@ -38,13 +38,14 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, callback
 from homeassistant.helpers.event import async_call_later
 
 from ..const import COMMAND_TIMEOUT_MESSAGE, DOMAIN, TOPIC_CONTROL_DATA
-from ..models import deep_merge_dev_data, dump_wire_json, process_command_ack
+from ..models import deep_merge_dev_data, dump_wire_json, process_command_ack, prune_confirmed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -295,7 +296,10 @@ class ConnectCommandMixin:
 
         fragment = dev_data
         block_builder = self._command_block_builder()
-        if block_builder is not None:
+        is_delta = self._is_delta_device()
+        if is_delta:
+            dev_data = fragment = self._build_command_delta(fragment)
+        elif block_builder is not None:
             dev_data = self._expand_command_block(
                 block_builder, fragment, authoritative=self._command_block_authoritative()
             )
@@ -330,11 +334,57 @@ class ConnectCommandMixin:
             self._command_sent_at = None
             self._cancel_command_timeout()
             raise
-        if block_builder is not None:
+        if block_builder is not None or is_delta:
             # Remember the commanded fields until their echo confirms, so a
             # sibling entity's full-block rebuild inside the round-trip window
             # carries this change instead of the stale received value.
-            self.coordinator.note_command_fragment(self._node_mac, self._cap_index, fragment)  # type: ignore[attr-defined]
+            self.coordinator.note_command_fragment(  # type: ignore[attr-defined]
+                self._node_mac,  # type: ignore[attr-defined]
+                self._cap_index,  # type: ignore[attr-defined]
+                fragment,
+                replace=is_delta,
+            )
+
+    def _is_delta_device(self) -> bool:
+        """Return whether this device takes only the changed fields (``command_delta``)."""
+        from . import get_descriptor
+
+        descriptor = get_descriptor(self._device_code)
+        return descriptor is not None and descriptor.command_delta is not None
+
+    def _build_command_delta(self, fragment: dict[str, Any]) -> dict[str, Any]:
+        """Build the payload for a delta device, or refuse what it would drop.
+
+        The Brain applies only the keys it gets onto the unit's latest report,
+        so nothing but the commanded fields goes out -- plus those of earlier
+        commands the unit has not reported yet (a newer command replaces one
+        still waiting in the Brain). Raises ``ServiceValidationError`` when the
+        descriptor's ``command_guard`` objects.
+        """
+        from . import connect_config, connect_dev_data, get_descriptor
+
+        descriptor = get_descriptor(self._device_code)
+        assert descriptor is not None and descriptor.command_delta is not None
+        cap = self._find_capability()  # type: ignore[attr-defined]
+        reported = connect_dev_data(cap)
+        overlay = self.coordinator.get_command_overlay(self._node_mac, self._cap_index) or {}  # type: ignore[attr-defined]
+        payload = descriptor.command_delta(
+            fragment,
+            prune_confirmed(overlay, reported),
+            reported,
+            connect_config(cap) if cap is not None else {},
+        )
+        if descriptor.command_guard is not None:
+            refusal = descriptor.command_guard(payload, reported)
+            if refusal is not None:
+                from homeassistant.exceptions import ServiceValidationError
+
+                raise ServiceValidationError(
+                    f"The device cannot take this command right now ({refusal}).",
+                    translation_domain=DOMAIN,
+                    translation_key=refusal,
+                )
+        return payload
 
     def _command_block_builder(self) -> Any:
         """Return this device's full-control-block builder, or ``None``.
@@ -387,6 +437,13 @@ class ConnectCommandMixin:
         if authoritative:
             return block_builder(effective)
         return deep_merge_dev_data(block_builder(effective), fragment)
+
+
+def merge_command_delta(
+    fragment: Mapping[str, Any], pending: Mapping[str, Any], _reported: Mapping[str, Any], _config: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Plain ``command_delta``: the commanded fields plus what is still pending."""
+    return deep_merge_dev_data(pending, fragment)
 
 
 def connect_command_dev_data(command: int) -> dict[str, Any]:

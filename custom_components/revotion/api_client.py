@@ -23,7 +23,12 @@ class RevotionAuthError(RevotionApiError):
 
 
 class RevotionSubscriptionError(RevotionApiError):
-    """Subscription required (HTTP 403)."""
+    """Access refused by the backend (HTTP 403).
+
+    The backend still ties access to an internal subscription record that every
+    Brain gets automatically. Users cannot buy or renew one, so user-facing
+    texts must not mention a subscription.
+    """
 
 
 class RevotionConnectionError(RevotionApiError):
@@ -82,7 +87,7 @@ class RevotionApiClient:
 
         Raises:
             RevotionAuthError: On HTTP 401 (invalid/expired token).
-            RevotionSubscriptionError: On HTTP 403 (premium required).
+            RevotionSubscriptionError: On HTTP 403 (access refused).
             RevotionNotFoundError: On HTTP 404 (brain not found).
             RevotionConnectionError: On HTTP 5xx, 429 (rate limit), any other
                 HTTP error status, timeout, or network error.
@@ -98,7 +103,7 @@ class RevotionApiClient:
         if response.status == 401:
             raise RevotionAuthError("Invalid or expired token")
         if response.status == 403:
-            raise RevotionSubscriptionError("Premium subscription required")
+            raise RevotionSubscriptionError("Access refused by the Revotion cloud")
         if response.status == 404:
             raise RevotionNotFoundError(f"Brain not found: {self._brain_mac}")
         if response.status == 429:
@@ -163,7 +168,7 @@ class RevotionApiClient:
         GET /brain/gps/:mac
 
         Auth: Bearer token (BrainBearer) — same token used for all /brain/* endpoints.
-        Requires an active subscription (403 otherwise).
+        403 when the backend refuses access.
 
         When GPS data has been recorded, returns a dict mirroring the MQTT gps topic:
             {"UTC": ..., "Lat": ..., "Lon": ..., "Alt": ..., "HDOP": ..., "COG": ..., "Speed": ...}

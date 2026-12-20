@@ -1,8 +1,10 @@
 {
   "domain": "revotion",
   "name": "Revotion",
+  "categories": ["hubs_protocols.smart_home_hubs", "vehicles_transport"],
   "codeowners": ["@TimLondong"],
   "config_flow": true,
+  "connectivity": ["cloud"],
   "dependencies": [],
   "documentation": "https://github.com/RevotionGmbH/homeassistant-revotion",
   "integration_type": "hub",
@@ -11,5 +13,5 @@
   "loggers": ["custom_components.revotion", "aiomqtt"],
   "requirements": ["aiomqtt>=2.0.0,<3.0"],
   "single_config_entry": false,
-  "version": "0.6.1"
+  "version": "0.7.0"
 }
